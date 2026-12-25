@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Personal HQ Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-stone-100 min-h-screen p-4">
+  <div class="max-w-5xl mx-auto space-y-5">
+    <div class="bg-white p-5 rounded-2xl border flex flex-wrap justify-between items-center gap-2">
+      <h1 class="text-lg font-extrabold text-teal-800">Personal HQ Admin Panel</h1>
+      <a href="./index.html" class="text-xs font-bold bg-stone-100 px-3 py-2 rounded-xl">Back to App</a>
+    </div>
+
+    <div id="adminLogin" class="bg-white p-6 rounded-2xl border max-w-md mx-auto space-y-3">
+      <h2 class="font-bold">Admin Sign In</h2>
+      <input id="admEmail" type="email" placeholder="Admin email" class="w-full border rounded-xl px-3 py-2 text-sm">
+      <input id="admPass" type="password" placeholder="Password" class="w-full border rounded-xl px-3 py-2 text-sm">
+      <button onclick="adminLogin()" class="w-full bg-teal-700 text-white font-bold py-2.5 rounded-xl text-sm">Login</button>
+    </div>
+
+    <div id="adminPanel" class="hidden space-y-5">
+      <div class="bg-white p-5 rounded-2xl border space-y-3">
+        <h2 class="font-bold text-sm">Create Customer Profile (after creating Auth user in Supabase)</h2>
+        <div class="grid sm:grid-cols-4 gap-2">
+          <input id="uUid" placeholder="Auth User UID" class="border rounded-xl px-3 py-2 text-xs">
+          <input id="uEmail" placeholder="Customer Email" class="border rounded-xl px-3 py-2 text-xs">
+          <input id="uName" placeholder="Full Name" class="border rounded-xl px-3 py-2 text-xs">
+          <button onclick="createProfile()" class="bg-teal-700 text-white font-bold rounded-xl text-xs py-2">Activate User</button>
+        </div>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border overflow-x-auto">
+        <h2 class="font-bold text-sm mb-3">Purchase Orders</h2>
+        <table class="w-full text-xs text-left">
+          <thead class="text-stone-400 border-b">
+            <tr><th class="py-2">Buyer</th><th>Email</th><th>Plan</th><th>Amount</th><th>Method</th><th>TrxID</th><th>Status</th><th>Action</th></tr>
+          </thead>
+          <tbody id="ordersBody" class="divide-y"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://dicxsygfgdrgsaxjkew.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_d3b5L_cJRsMim8jcxy-HYw_KNwb6YFJ';
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    async function adminLogin() {
+      const { data, error } = await sb.auth.signInWithPassword({
+        email: document.getElementById('admEmail').value.trim(),
+        password: document.getElementById('admPass').value
+      });
+      if (error) return alert(error.message);
+      const { data: p } = await sb.from('profiles').select('*').eq('id', data.user.id).single();
+      if (!p?.is_admin) return alert('Admin access required');
+      document.getElementById('adminLogin').classList.add('hidden');
+      document.getElementById('adminPanel').classList.remove('hidden');
+      loadOrders();
+    }
+
+    async function loadOrders() {
+      const { data } = await sb.from('orders').select('*').order('created_at', { ascending: false });
+      document.getElementById('ordersBody').innerHTML = (data || []).map(o => `
+        <tr>
+          <td class="py-2 font-bold">${o.buyer_name}</td>
+          <td>${o.buyer_email}</td>
+          <td>${o.plan}</td>
+          <td>৳${o.amount_bdt}</td>
+          <td>${o.payment_method}</td>
+          <td class="font-mono">${o.trx_id}</td>
+          <td>${o.status}</td>
+          <td>${o.status !== 'approved' ? `<button onclick="approveOrder('${o.id}')" class="bg-teal-700 text-white px-2.5 py-1 rounded-lg">Approve</button>` : '✓'}</td>
+        </tr>`).join('');
+    }
+
+    async function approveOrder(id) {
+      await sb.from('orders').update({ status: 'approved' }).eq('id', id);
+      alert('Order marked approved! Now create the user in Supabase Auth (or paste UID above) and set is_active = true.');
+      loadOrders();
+    }
+
+    async function createProfile() {
+      const id = document.getElementById('uUid').value.trim();
+      const email = document.getElementById('uEmail').value.trim();
+      const full_name = document.getElementById('uName').value.trim();
+      if (!id || !email) return alert('UID and Email required');
+      const { error } = await sb.from('profiles').upsert({ id, email, full_name, is_active: true, is_admin: false });
+      if (error) return alert(error.message);
+      alert('User activated for PC & Android!');
+    }
+  </script>
+</body>
+</html>
