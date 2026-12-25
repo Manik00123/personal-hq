@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Personal HQ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f7f6f2; color: #1c1917; }
+    .card { background: #fff; border: 1px solid #e7e5e4; border-radius: 16px; }
+    .btn-brand { background: #0f766e; color: #fff; }
+    .btn-brand:hover { background: #115e59; }
+  </style>
+</head>
+<body class="min-h-screen pb-20">
+
+  <!-- AUTH / LOGIN SCREEN -->
+  <div id="authScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="card w-full max-w-md p-6 space-y-4 shadow-sm">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl btn-brand flex items-center justify-center font-extrabold">HQ</div>
+        <div>
+          <h1 class="text-lg font-extrabold">Personal HQ</h1>
+          <p class="text-xs text-stone-500">Sign in to sync across PC & Android</p>
+        </div>
+      </div>
+
+      <input id="loginEmail" type="email" placeholder="Email address" class="w-full border rounded-xl px-3.5 py-2.5 text-sm">
+      <input id="loginPassword" type="password" placeholder="Password" class="w-full border rounded-xl px-3.5 py-2.5 text-sm">
+      <button onclick="signInUser()" class="w-full btn-brand font-bold py-2.5 rounded-xl text-sm">Sign In</button>
+
+      <div class="pt-2 border-t flex items-center justify-between text-xs">
+        <span class="text-stone-500">Don't have a license?</span>
+        <button onclick="openCheckoutModal()" class="font-bold text-amber-600 hover:underline">Buy License</button>
+      </div>
+      <p id="authMsg" class="text-xs text-rose-600 font-semibold"></p>
+    </div>
+  </div>
+
+  <!-- LICENSE LOCK SCREEN -->
+  <div id="lockedScreen" class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="card w-full max-w-md p-6 space-y-4 text-center">
+      <h2 class="text-lg font-extrabold text-amber-700">License Pending / Inactive</h2>
+      <p class="text-xs text-stone-600">Your account is not active yet. Submit your payment TrxID or wait for admin approval.</p>
+      <div class="flex gap-2">
+        <button onclick="openCheckoutModal()" class="flex-1 bg-amber-500 text-white font-bold py-2.5 rounded-xl text-xs">Buy / Renew</button>
+        <button onclick="logoutUser()" class="flex-1 bg-stone-200 font-bold py-2.5 rounded-xl text-xs">Logout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="appScreen" class="hidden">
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-stone-200">
+      <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="font-extrabold text-teal-800">Personal HQ</span>
+          <span id="syncBadge" class="text-[10px] bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full font-bold">Realtime On</span>
+        </div>
+        <nav class="flex items-center gap-1 text-xs font-bold">
+          <button onclick="switchTab('inbox')" id="tab-inbox" class="px-3 py-1.5 rounded-xl bg-teal-700 text-white">Inbox</button>
+          <button onclick="switchTab('todos')" id="tab-todos" class="px-3 py-1.5 rounded-xl text-stone-600">To-Do</button>
+          <button onclick="switchTab('goals')" id="tab-goals" class="px-3 py-1.5 rounded-xl text-stone-600">Goals</button>
+          <button onclick="switchTab('habits')" id="tab-habits" class="px-3 py-1.5 rounded-xl text-stone-600">Habits</button>
+          <button onclick="switchTab('journals')" id="tab-journals" class="px-3 py-1.5 rounded-xl text-stone-600">Journal</button>
+        </nav>
+        <div class="flex items-center gap-2">
+          <a id="adminLink" href="./admin.html" class="hidden text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-1.5 rounded-xl">Admin</a>
+          <button onclick="logoutUser()" class="text-xs font-bold text-rose-600 bg-rose-50 px-3 py-1.5 rounded-xl">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 pt-6 space-y-5">
+      <!-- INBOX (Default) -->
+      <section id="sec-inbox" class="space-y-4">
+        <div class="card p-4 flex gap-2">
+          <input id="inboxInput" onkeydown="if(event.key==='Enter') addInbox()" placeholder="Quick Inbox & Brain Dump..." class="flex-1 border rounded-xl px-3 py-2 text-sm">
+          <button onclick="addInbox()" class="btn-brand px-4 py-2 rounded-xl text-xs font-bold">Capture</button>
+        </div>
+        <div id="inboxList" class="space-y-2"></div>
+      </section>
+
+      <!-- TODOS -->
+      <section id="sec-todos" class="hidden space-y-4">
+        <div class="card p-4 flex flex-wrap gap-2">
+          <input id="todoInput" placeholder="New task..." class="flex-1 min-w-[180px] border rounded-xl px-3 py-2 text-sm">
+          <input id="todoDate" type="date" class="border rounded-xl px-3 py-2 text-xs">
+          <button onclick="addTodo()" class="btn-brand px-4 py-2 rounded-xl text-xs font-bold">+ Add</button>
+        </div>
+        <div id="todoList" class="space-y-2"></div>
+      </section>
+
+      <!-- GOALS -->
+      <section id="sec-goals" class="hidden space-y-4">
+        <div class="card p-4 flex flex-wrap gap-2">
+          <input id="goalInput" placeholder="New goal..." class="flex-1 min-w-[180px] border rounded-xl px-3 py-2 text-sm">
+          <input id="goalDate" type="date" class="border rounded-xl px-3 py-2 text-xs">
+          <button onclick="addGoal()" class="btn-brand px-4 py-2 rounded-xl text-xs font-bold">+ Add</button>
+        </div>
+        <div id="goalList" class="space-y-2"></div>
+      </section>
+
+      <!-- HABITS -->
+      <section id="sec-habits" class="hidden space-y-4">
+        <div class="card p-4 flex gap-2">
+          <input id="habitInput" onkeydown="if(event.key==='Enter') addHabit()" placeholder="New daily habit..." class="flex-1 border rounded-xl px-3 py-2 text-sm">
+          <button onclick="addHabit()" class="btn-brand px-4 py-2 rounded-xl text-xs font-bold">+ Add Habit</button>
+        </div>
+        <div id="habitMatrix" class="card p-4 overflow-x-auto"></div>
+      </section>
+
+      <!-- JOURNALS -->
+      <section id="sec-journals" class="hidden space-y-4">
+        <div class="card p-4 space-y-2">
+          <input id="journalHeading" placeholder="Journal heading..." class="w-full border rounded-xl px-3 py-2 text-sm font-bold">
+          <textarea id="journalContent" rows="3" placeholder="Write today's reflection..." class="w-full border rounded-xl px-3 py-2 text-sm"></textarea>
+          <button onclick="addJournal()" class="btn-brand px-4 py-2 rounded-xl text-xs font-bold">Save Journal</button>
+        </div>
+        <div id="journalList" class="space-y-2"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- PERSISTENT POMODORO BAR -->
+  <div id="pomoBar" class="hidden fixed bottom-4 right-4 z-30 card px-4 py-3 shadow-xl border-2 border-teal-600 flex items-center gap-3">
+    <div>
+      <div id="pomoLabel" class="text-[10px] font-bold text-teal-700">Focus</div>
+      <div id="pomoClock" class="text-lg font-extrabold tabular-nums">25:00</div>
+    </div>
+    <button onclick="stopPomo()" class="px-2.5 py-1 rounded-lg bg-stone-200 text-xs font-bold">Stop</button>
+  </div>
+
+  <!-- CHECKOUT MODAL -->
+  <div id="checkoutModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div class="card w-full max-w-md p-5 space-y-3">
+      <div class="flex justify-between items-center"><h3 class="font-extrabold">Buy Personal HQ License</h3><button onclick="closeCheckoutModal()">✕</button></div>
+      <p class="text-xs text-stone-500">Send payment via bKash / EBL / Prime Bank, then submit TrxID.</p>
+      <input id="buyName" placeholder="Full Name" class="w-full border rounded-xl px-3 py-2 text-sm">
+      <input id="buyEmail" type="email" placeholder="Email (for login)" class="w-full border rounded-xl px-3 py-2 text-sm">
+      <div class="grid grid-cols-2 gap-2">
+        <select id="buyPlan" class="border rounded-xl px-2 py-2 text-xs">
+          <option value="Pro License|1499">Pro License (৳1,499)</option>
+          <option value="Lifetime HQ|3999">Lifetime HQ (৳3,999)</option>
+        </select>
+        <select id="buyMethod" class="border rounded-xl px-2 py-2 text-xs">
+          <option value="bKash">bKash</option>
+          <option value="EBL / Prime Bank">EBL / Prime Bank</option>
+          <option value="Card">Card</option>
+        </select>
+      </div>
+      <input id="buyTrx" placeholder="Transaction ID (TrxID)" class="w-full border rounded-xl px-3 py-2 text-sm">
+      <button onclick="submitOrder()" class="w-full bg-amber-500 text-white font-bold py-2.5 rounded-xl text-sm">Submit Order</button>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://dicxsygfgdrgsaxjkew.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_d3b5L_cJRsMim8jcxy-HYw_KNwb6YFJ';
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const POMO_KEY = 'phq_pomo_end';
+    let currentUser = null;
+    let state = { inbox: [], todos: [], goals: [], habits: [], journals: [] };
+    let pomoTimer = null;
+
+    function openCheckoutModal() { document.getElementById('checkoutModal').classList.remove('hidden'); }
+    function closeCheckoutModal() { document.getElementById('checkoutModal').classList.add('hidden'); }
+
+    async function submitOrder() {
+      const [plan, amount_bdt] = document.getElementById('buyPlan').value.split('|');
+      const payload = {
+        buyer_name: document.getElementById('buyName').value.trim(),
+        buyer_email: document.getElementById('buyEmail').value.trim(),
+        plan,
+        amount_bdt: Number(amount_bdt),
+        payment_method: document.getElementById('buyMethod').value,
+        trx_id: document.getElementById('buyTrx').value.trim()
+      };
+      if (!payload.buyer_name || !payload.buyer_email || !payload.trx_id) return alert('Fill all fields');
+      const { error } = await sb.from('orders').insert(payload);
+      if (error) return alert(error.message);
+      closeCheckoutModal();
+      alert('Order submitted! Admin will activate your license shortly.');
+    }
+
+    async function signInUser() {
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) { document.getElementById('authMsg').innerText = error.message; return; }
+      await checkSessionAndBoot(data.user);
+    }
+
+    async function logoutUser() {
+      await sb.auth.signOut();
+      location.reload();
+    }
+
+    async function checkSessionAndBoot(user) {
+      if (!user) {
+        document.getElementById('authScreen').classList.remove('hidden');
+        document.getElementById('appScreen').classList.add('hidden');
+        return;
+      }
+      currentUser = user;
+      const { data: profile } = await sb.from('profiles').select('*').eq('id', user.id).single();
+      document.getElementById('authScreen').classList.add('hidden');
+
+      if (!profile || !profile.is_active) {
+        document.getElementById('lockedScreen').classList.remove('hidden');
+        return;
+      }
+
+      if (profile.is_admin) document.getElementById('adminLink').classList.remove('hidden');
+      document.getElementById('appScreen').classList.remove('hidden');
+      document.getElementById('todoDate').value = new Date().toISOString().slice(0, 10);
+
+      await loadAllData();
+      subscribeRealtime();
+      restorePomo();
+    }
+
+    async function loadAllData() {
+      const [inbox, todos, goals, habits, journals] = await Promise.all([
+        sb.from('inbox').select('*').order('created_at', { ascending: false }),
+        sb.from('todos').select('*').order('created_at', { ascending: false }),
+        sb.from('goals').select('*').order('created_at', { ascending: false }),
+        sb.from('habits').select('*').order('created_at', { ascending: true }),
+        sb.from('journals').select('*').order('created_at', { ascending: false })
+      ]);
+      state.inbox = inbox.data || [];
+      state.todos = todos.data || [];
+      state.goals = goals.data || [];
+      state.habits = habits.data || [];
+      state.journals = journals.data || [];
+      renderAll();
+    }
+
+    function subscribeRealtime() {
+      sb.channel('phq-live')
+        .on('postgres_changes', { event: '*', schema: 'public' }, () => loadAllData())
+        .subscribe();
+    }
+
+    function switchTab(tab) {
+      ['inbox', 'todos', 'goals', 'habits', 'journals'].forEach(t => {
+        document.getElementById('sec-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('tab-' + t).className = t === tab ? 'px-3 py-1.5 rounded-xl bg-teal-700 text-white' : 'px-3 py-1.5 rounded-xl text-stone-600';
+      });
+    }
+
+    async function addInbox() {
+      const el = document.getElementById('inboxInput');
+      const note = el.value.trim(); if (!note) return;
+      el.value = '';
+      await sb.from('inbox').insert({ user_id: currentUser.id, note });
+    }
+    async function addTodo() {
+      const task_name = document.getElementById('todoInput').value.trim(); if (!task_name) return;
+      const deadline = document.getElementById('todoDate').value;
+      document.getElementById('todoInput').value = '';
+      await sb.from('todos').insert({ user_id: currentUser.id, task_name, deadline });
+    }
+    async function addGoal() {
+      const goal_name = document.getElementById('goalInput').value.trim(); if (!goal_name) return;
+      const deadline = document.getElementById('goalDate').value;
+      document.getElementById('goalInput').value = '';
+      await sb.from('goals').insert({ user_id: currentUser.id, goal_name, deadline });
+    }
+    async function addHabit() {
+      const el = document.getElementById('habitInput');
+      const habit_name = el.value.trim(); if (!habit_name) return;
+      el.value = '';
+      await sb.from('habits').insert({ user_id: currentUser.id, habit_name, logs_json: {} });
+    }
+    async function toggleHabitDay(habit, iso) {
+      const logs = Object.assign({}, habit.logs_json || {});
+      if (logs[iso]) delete logs[iso]; else logs[iso] = true;
+      await sb.from('habits').update({ logs_json: logs }).eq('id', habit.id);
+    }
+    async function addJournal() {
+      const heading = document.getElementById('journalHeading').value.trim(); if (!heading) return;
+      const content = document.getElementById('journalContent').value.trim();
+      document.getElementById('journalHeading').value = '';
+      document.getElementById('journalContent').value = '';
+      await sb.from('journals').insert({ user_id: currentUser.id, entry_date: new Date().toISOString().slice(0,10), heading, content });
+    }
+    async function toggleDone(table, row) {
+      await sb.from(table).update({ completed: !row.completed }).eq('id', row.id);
+    }
+
+    function startPomo(label) {
+      localStorage.setItem(POMO_KEY, JSON.stringify({ end: Date.now() + 25*60*1000, label }));
+      restorePomo();
+    }
+    function restorePomo() {
+      clearInterval(pomoTimer);
+      const raw = localStorage.getItem(POMO_KEY); if (!raw) return;
+      const s = JSON.parse(raw);
+      document.getElementById('pomoLabel').innerText = s.label;
+      document.getElementById('pomoBar').classList.remove('hidden');
+      const tick = () => {
+        const rem = Math.max(0, Math.floor((s.end - Date.now()) / 1000));
+        document.getElementById('pomoClock').innerText = `${String(Math.floor(rem/60)).padStart(2,'0')}:${String(rem%60).padStart(2,'0')}`;
+        if (rem <= 0) { stopPomo(); alert('Focus session done!'); }
+      };
+      tick(); pomoTimer = setInterval(tick, 1000);
+    }
+    function stopPomo() { clearInterval(pomoTimer); localStorage.removeItem(POMO_KEY); document.getElementById('pomoBar').classList.add('hidden'); }
+
+    function renderAll() {
+      document.getElementById('inboxList').innerHTML = state.inbox.map(i => `<div class="card p-3 flex justify-between text-sm"><span>${i.note}</span></div>`).join('');
+      document.getElementById('todoList').innerHTML = state.todos.map(t => `
+        <div class="card p-3 flex items-center justify-between gap-2">
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" ${t.completed?'checked':''} onchange='toggleDone("todos", ${JSON.stringify(t)})'><span class="${t.completed?'line-through text-stone-400':'font-bold'}">${t.task_name}</span></label>
+          <button onclick="startPomo('${String(t.task_name).replace(/'/g,"\\'")}')" class="text-xs bg-teal-50 text-teal-700 px-2.5 py-1 rounded-lg font-bold">▶ 25m</button>
+        </div>`).join('');
+      document.getElementById('goalList').innerHTML = state.goals.map(g => `<div class="card p-3 text-sm font-bold">${g.goal_name} <span class="text-xs text-stone-400 font-normal">${g.deadline||''}</span></div>`).join('');
+
+      const days = [];
+      for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate()-i); days.push(d.toISOString().slice(0,10)); }
+      document.getElementById('habitMatrix').innerHTML = `<table class="w-full text-xs"><thead><tr><th class="text-left pr-3">Habit</th>${days.map(d=>`<th class="px-1">${d.slice(8)}</th>`).join('')}</tr></thead><tbody>${state.habits.map(h=>`<tr><td class="py-2 pr-3 font-bold">${h.habit_name}</td>${days.map(d=>{const on=Boolean((h.logs_json||{})[d]);return `<td class="px-1"><button onclick='toggleHabitDay(${JSON.stringify(h)}, "${d}")' class="w-5 h-5 rounded ${on?'bg-teal-600':'bg-stone-200'}"></button></td>`;}).join('')}</tr>`).join('')}</tbody></table>`;
+
+      document.getElementById('journalList').innerHTML = state.journals.map(j => `<div class="card p-4"><div class="text-[11px] text-amber-700 font-bold">${j.entry_date}</div><div class="font-extrabold text-sm">${j.heading}</div><p class="text-xs text-stone-600 mt-1">${j.content||''}</p></div>`).join('');
+    }
+
+    (async () => {
+      const { data: { session } } = await sb.auth.getSession();
+      await checkSessionAndBoot(session?.user || null);
+    })();
+  </script>
+</body>
+</html>
